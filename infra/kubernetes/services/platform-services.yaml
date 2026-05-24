@@ -1,0 +1,140 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: discovery-server
+  namespace: hospigo
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: discovery-server }
+  template:
+    metadata:
+      labels: { app: discovery-server }
+    spec:
+      containers:
+        - name: discovery-server
+          image: ghcr.io/your-org/hospigo/discovery-server:latest
+          ports:
+            - containerPort: 8761
+          env:
+            - { name: SERVER_PORT, value: "8761" }
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8761 }
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8761 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: discovery-server
+  namespace: hospigo
+spec:
+  selector: { app: discovery-server }
+  ports:
+    - port: 8761
+      targetPort: 8761
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: config-server
+  namespace: hospigo
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: config-server }
+  template:
+    metadata:
+      labels: { app: config-server }
+    spec:
+      containers:
+        - name: config-server
+          image: ghcr.io/your-org/hospigo/config-server:latest
+          ports:
+            - containerPort: 8888
+          envFrom:
+            - configMapRef: { name: hospigo-platform-config }
+          env:
+            - { name: SERVER_PORT, value: "8888" }
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8888 }
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8888 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: config-server
+  namespace: hospigo
+spec:
+  selector: { app: config-server }
+  ports:
+    - port: 8888
+      targetPort: 8888
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: hospigo
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: api-gateway }
+  template:
+    metadata:
+      labels: { app: api-gateway }
+    spec:
+      containers:
+        - name: api-gateway
+          image: ghcr.io/your-org/hospigo/api-gateway:latest
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef: { name: hospigo-platform-config }
+            - secretRef: { name: hospigo-secrets }
+          env:
+            - { name: SERVER_PORT, value: "8080" }
+          resources:
+            requests: { cpu: "250m", memory: "512Mi" }
+            limits: { cpu: "1000m", memory: "1Gi" }
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8080 }
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+  namespace: hospigo
+spec:
+  selector: { app: api-gateway }
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hospigo-api
+  namespace: hospigo
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "20m"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [api.hospigo.com]
+      secretName: hospigo-api-tls
+  rules:
+    - host: api.hospigo.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: api-gateway
+                port:
+                  number: 8080

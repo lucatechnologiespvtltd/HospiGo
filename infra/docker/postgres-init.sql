@@ -1,0 +1,11 @@
+CREATE DATABASE hospigo_auth;
+CREATE DATABASE hospigo_user;
+CREATE DATABASE hospigo_hospital;
+CREATE DATABASE hospigo_doctor;
+CREATE DATABASE hospigo_appointment;
+CREATE DATABASE hospigo_payment;
+CREATE DATABASE hospigo_notification;
+CREATE DATABASE hospigo_review;
+CREATE DATABASE hospigo_analytics;
+CREATE DATABASE hospigo_ai_voice;
+CREATE DATABASE hospigo_file;

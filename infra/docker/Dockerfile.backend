@@ -1,0 +1,18 @@
+FROM maven:3.9.9-eclipse-temurin-17 AS build
+WORKDIR /workspace
+
+ARG SERVICE_MODULE
+COPY backend/pom.xml backend/pom.xml
+COPY backend/common backend/common
+COPY backend/platform backend/platform
+COPY backend/services backend/services
+
+RUN mvn -f backend/pom.xml -pl ${SERVICE_MODULE} -am package -DskipTests
+
+FROM eclipse-temurin:17-jre
+WORKDIR /app
+ARG SERVICE_MODULE
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=75 -XX:+UseG1GC"
+COPY --from=build /workspace/backend/${SERVICE_MODULE}/target/*.jar /app/app.jar
+EXPOSE 8080
+ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar /app/app.jar"]

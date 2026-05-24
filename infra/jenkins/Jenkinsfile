@@ -1,0 +1,52 @@
+pipeline {
+  agent any
+
+  tools {
+    jdk 'jdk-17'
+    maven 'maven-3.9'
+    nodejs 'node-22'
+  }
+
+  environment {
+    REGISTRY = 'ghcr.io/your-org/hospigo'
+  }
+
+  stages {
+    stage('Backend Verify') {
+      steps {
+        sh 'mvn -f backend/pom.xml clean verify'
+      }
+    }
+
+    stage('Admin Dashboard Build') {
+      steps {
+        dir('frontend/web/admin-dashboard') {
+          sh 'npm install'
+          sh 'npm run build'
+        }
+      }
+    }
+
+    stage('Build Images') {
+      steps {
+        sh '''
+          docker build -f infra/docker/Dockerfile.backend --build-arg SERVICE_MODULE=platform/api-gateway -t $REGISTRY/api-gateway:$BUILD_NUMBER .
+          docker build -f infra/docker/Dockerfile.backend --build-arg SERVICE_MODULE=services/appointment-service -t $REGISTRY/appointment-service:$BUILD_NUMBER .
+          docker build -f infra/docker/Dockerfile.web -t $REGISTRY/admin-dashboard:$BUILD_NUMBER .
+        '''
+      }
+    }
+
+    stage('Deploy') {
+      when {
+        branch 'main'
+      }
+      steps {
+        sh '''
+          kubectl -n hospigo set image deployment/api-gateway api-gateway=$REGISTRY/api-gateway:$BUILD_NUMBER
+          kubectl -n hospigo set image deployment/appointment-service appointment-service=$REGISTRY/appointment-service:$BUILD_NUMBER
+        '''
+      }
+    }
+  }
+}

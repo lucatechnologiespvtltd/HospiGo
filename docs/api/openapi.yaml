@@ -1,0 +1,373 @@
+openapi: 3.0.3
+info:
+  title: HospiGo Platform APIs
+  version: 1.0.0
+  description: Enterprise API contract for HospiGo microservices.
+servers:
+  - url: https://api.hospigo.com
+  - url: http://localhost:8080
+security:
+  - bearerAuth: []
+tags:
+  - name: Auth
+  - name: Users
+  - name: Hospitals
+  - name: Doctors
+  - name: Appointments
+  - name: Payments
+  - name: Notifications
+  - name: Reviews
+  - name: Analytics
+  - name: AI
+  - name: Files
+paths:
+  /api/v1/auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a patient, doctor, hospital admin, or super admin user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: User registered and OTP issued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthChallengeResponse'
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Login and receive JWT access and refresh tokens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authentication successful.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+  /api/v1/auth/otp/verify:
+    post:
+      tags: [Auth]
+      summary: Verify OTP for phone or email.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OtpVerifyRequest'
+      responses:
+        '204':
+          description: OTP verified.
+  /api/v1/hospitals/search:
+    get:
+      tags: [Hospitals]
+      summary: Search verified hospitals by location, department, rating, and availability.
+      parameters:
+        - in: query
+          name: city
+          schema: { type: string }
+        - in: query
+          name: specialization
+          schema: { type: string }
+        - in: query
+          name: date
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Hospital search results.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HospitalSearchResult'
+  /api/v1/doctors/search:
+    get:
+      tags: [Doctors]
+      summary: Search doctors by specialization, hospital, fee, date, rating, and availability.
+      parameters:
+        - in: query
+          name: specialization
+          schema: { type: string }
+        - in: query
+          name: hospitalId
+          schema: { type: string, format: uuid }
+        - in: query
+          name: date
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Doctor search results.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DoctorSearchResult'
+  /api/v1/appointments/slots:
+    get:
+      tags: [Appointments]
+      summary: List available slots for a doctor and hospital.
+      parameters:
+        - in: query
+          name: doctorId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: query
+          name: hospitalId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: query
+          name: date
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Available slots.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SlotResponse'
+  /api/v1/appointments/bookings:
+    post:
+      tags: [Appointments]
+      summary: Book an appointment with Redis slot locking and transaction protection.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, minLength: 12, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookAppointmentRequest'
+            example:
+              patientId: 0fd2e73c-95f2-41ec-9f59-8df228d87e6a
+              doctorId: b1889a4f-16c8-4af7-8ffd-45e79d770ea4
+              hospitalId: 181bfedb-0d33-45ee-ae87-e9ab18530ef0
+              slotId: f6ffc458-8e89-401a-83cb-1968cfcc224c
+              reason: Fever and throat pain
+              feeAmount: 600.00
+              currency: INR
+      responses:
+        '201':
+          description: Pending appointment created. Payment must be completed to confirm.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentResponse'
+        '409':
+          description: Slot unavailable or idempotency conflict.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/payments/razorpay/orders:
+    post:
+      tags: [Payments]
+      summary: Create Razorpay order for a pending appointment.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePaymentOrderRequest'
+      responses:
+        '201':
+          description: Provider order created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentOrderResponse'
+  /api/v1/payments/webhooks/razorpay:
+    post:
+      tags: [Payments]
+      summary: Process Razorpay webhook with signature verification.
+      security: []
+      responses:
+        '202':
+          description: Webhook accepted.
+  /api/v1/notifications/test:
+    post:
+      tags: [Notifications]
+      summary: Send test notification to allowed admin users.
+      responses:
+        '202':
+          description: Notification queued.
+  /api/v1/reviews:
+    post:
+      tags: [Reviews]
+      summary: Add doctor or hospital review after appointment completion.
+      responses:
+        '201':
+          description: Review queued for moderation.
+  /api/v1/analytics/dashboard:
+    get:
+      tags: [Analytics]
+      summary: Fetch dashboard metrics for hospital admins or super admins.
+      responses:
+        '200':
+          description: Dashboard metrics.
+  /api/v1/ai/chat:
+    post:
+      tags: [AI]
+      summary: AI chatbot for FAQ, doctor recommendations, and appointment guidance.
+      responses:
+        '200':
+          description: AI answer.
+  /api/v1/files:
+    post:
+      tags: [Files]
+      summary: Upload profile images, reports, prescriptions, or KYC documents.
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                ownerType: { type: string }
+                ownerId: { type: string, format: uuid }
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: File uploaded.
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    RegisterRequest:
+      type: object
+      required: [fullName, password, role]
+      properties:
+        fullName: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string }
+        password: { type: string, minLength: 10 }
+        role:
+          type: string
+          enum: [PATIENT, DOCTOR, HOSPITAL_ADMIN, SUPER_ADMIN]
+    LoginRequest:
+      type: object
+      required: [principal, password, role]
+      properties:
+        principal: { type: string, description: Email or phone }
+        password: { type: string }
+        role:
+          type: string
+          enum: [PATIENT, DOCTOR, HOSPITAL_ADMIN, SUPER_ADMIN]
+    AuthChallengeResponse:
+      type: object
+      properties:
+        challengeId: { type: string }
+        deliveryChannel: { type: string, enum: [SMS, EMAIL, WHATSAPP] }
+        expiresInSeconds: { type: integer }
+    OtpVerifyRequest:
+      type: object
+      required: [challengeId, otp]
+      properties:
+        challengeId: { type: string }
+        otp: { type: string }
+    TokenResponse:
+      type: object
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        tokenType: { type: string, example: Bearer }
+        expiresInSeconds: { type: integer }
+        roles:
+          type: array
+          items: { type: string }
+    HospitalSearchResult:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        city: { type: string }
+        rating: { type: number }
+        nextAvailableAt: { type: string, format: date-time }
+    DoctorSearchResult:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string }
+        specializations:
+          type: array
+          items: { type: string }
+        consultationFee: { type: number }
+        rating: { type: number }
+        nextAvailableAt: { type: string, format: date-time }
+    SlotResponse:
+      type: object
+      properties:
+        slotId: { type: string, format: uuid }
+        doctorId: { type: string, format: uuid }
+        hospitalId: { type: string, format: uuid }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        availableCapacity: { type: integer }
+    BookAppointmentRequest:
+      type: object
+      required: [patientId, doctorId, hospitalId, slotId, feeAmount, currency]
+      properties:
+        patientId: { type: string, format: uuid }
+        doctorId: { type: string, format: uuid }
+        hospitalId: { type: string, format: uuid }
+        slotId: { type: string, format: uuid }
+        reason: { type: string, maxLength: 1000 }
+        feeAmount: { type: number, minimum: 0 }
+        currency: { type: string, minLength: 3, maxLength: 3 }
+    AppointmentResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        appointmentNumber: { type: string }
+        status: { type: string }
+        patientId: { type: string, format: uuid }
+        doctorId: { type: string, format: uuid }
+        hospitalId: { type: string, format: uuid }
+        slotId: { type: string, format: uuid }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        feeAmount: { type: number }
+        currency: { type: string }
+    CreatePaymentOrderRequest:
+      type: object
+      required: [appointmentId, provider]
+      properties:
+        appointmentId: { type: string, format: uuid }
+        provider: { type: string, enum: [RAZORPAY, STRIPE] }
+    PaymentOrderResponse:
+      type: object
+      properties:
+        paymentId: { type: string, format: uuid }
+        provider: { type: string }
+        providerOrderId: { type: string }
+        amount: { type: number }
+        currency: { type: string }
+    ErrorResponse:
+      type: object
+      properties:
+        timestamp: { type: string, format: date-time }
+        path: { type: string }
+        code: { type: string }
+        message: { type: string }
+        requestId: { type: string }

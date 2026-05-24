@@ -1,0 +1,22 @@
+server:
+  port: ${SERVER_PORT:8110}
+spring:
+  application:
+    name: ai-voice-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/hospigo_ai_voice}
+    username: ${DB_USERNAME:hospigo}
+    password: ${DB_PASSWORD:hospigo}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus

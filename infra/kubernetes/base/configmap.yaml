@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hospigo-platform-config
+  namespace: hospigo
+data:
+  EUREKA_URL: "http://discovery-server:8761/eureka"
+  REDIS_HOST: "redis"
+  REDIS_PORT: "6379"
+  KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+  ZIPKIN_ENDPOINT: "http://zipkin:9411/api/v2/spans"
+  DEFAULT_ZONE_ID: "Asia/Kolkata"
+  CORS_ALLOWED_ORIGINS: "https://admin.hospigo.com,https://app.hospigo.com"

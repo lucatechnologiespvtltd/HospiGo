@@ -1,0 +1,36 @@
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Java
+target/
+*.class
+*.log
+.mvn/wrapper/maven-wrapper.jar
+
+# Node / React
+node_modules/
+dist/
+build/
+.env
+.env.*
+!.env.example
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+frontend/mobile/**/build/
+
+# Infra / generated
+*.pid
+*.tmp
+coverage/
+htmlcov/
+
+# Secrets
+*.pem
+*.key
+secrets.local.yml
